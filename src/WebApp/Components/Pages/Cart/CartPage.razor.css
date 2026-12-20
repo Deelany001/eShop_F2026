@@ -294,6 +294,15 @@
     height: 1.35rem;
 }
 
+.cart-summary-subtotal {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    color: var(--color-ink-2);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
 .cart-summary-total {
     display: flex;
     justify-content: space-between;

@@ -12,6 +12,10 @@
             {
                 <span class="catalog-product-brand">@brand.Brand</span>
             }
+            @if (!string.IsNullOrEmpty(Item.Gender))
+            {
+                <span class="catalog-product-gender">@Item.Gender</span>
+            }
         </span>
         <span class='catalog-product-content'>
             <span class='name'>@Item.Name</span>

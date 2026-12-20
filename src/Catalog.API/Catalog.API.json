@@ -320,6 +320,17 @@
             }
           },
           {
+            "name": "gender",
+            "in": "query",
+            "description": "The genders the counts should be evaluated within. Repeat the parameter to include multiple genders.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          {
             "name": "api-version",
             "in": "query",
             "description": "The API version, in the format 'major.minor'.",
@@ -1032,7 +1043,9 @@
           "brandCounts",
           "typeCounts",
           "brandTotal",
-          "typeTotal"
+          "typeTotal",
+          "genderCounts",
+          "genderTotal"
         ],
         "type": "object",
         "properties": {
@@ -1057,6 +1070,40 @@
             "format": "int32"
           },
           "typeTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "genderCounts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogGenderFacetCount"
+            }
+          },
+          "genderTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "CatalogGenderFacetCount": {
+        "required": [
+          "gender",
+          "count"
+        ],
+        "type": "object",
+        "properties": {
+          "gender": {
+            "type": "string"
+          },
+          "count": {
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "integer",
@@ -1137,6 +1184,12 @@
               {
                 "$ref": "#/components/schemas/CatalogBrand"
               }
+            ]
+          },
+          "gender": {
+            "type": [
+              "null",
+              "string"
             ]
           },
           "availableStock": {

@@ -183,4 +183,13 @@ public class Order
     }
 
     public decimal GetTotal() => _orderItems.Sum(o => o.Units * o.UnitPrice);
+
+    /// <summary>Flat sales tax rate applied to every order (6.5%).</summary>
+    public const decimal SalesTaxRate = 0.065m;
+
+    /// <summary>Returns 6.5% of the order total, rounded to the nearest cent.</summary>
+    public decimal GetSalesTax() => Math.Round(GetTotal() * SalesTaxRate, 2, MidpointRounding.AwayFromZero);
+
+    /// <summary>Returns the order total plus the sales tax.</summary>
+    public decimal GetGrandTotal() => GetTotal() + GetSalesTax();
 }

@@ -71,6 +71,28 @@
                         }
                     </div>
                 </div>
+                <div class="catalog-search-group">
+                    <h3>Gender</h3>
+                    <div class="catalog-search-group-tags">
+                        <a href="@GenderUri(null)"
+                           class="catalog-search-tag @(GenderActiveCount == 0 ? "active" : "")">
+                            <span>All</span>
+                            <span class="catalog-search-tag-count">@GenderCount(null)</span>
+                        </a>
+                        @foreach (var gender in GenderOptions)
+                        {
+                            var count = GenderCount(gender);
+                            var isActive = IsGenderActive(gender);
+                            var isEmpty = count == 0 && !isActive;
+                            <a href="@GenderUri(gender)"
+                               class="catalog-search-tag @(isActive ? "active" : "") @(isEmpty ? "is-empty" : "")"
+                               aria-disabled="@(isEmpty ? "true" : null)">
+                                <span>@gender</span>
+                                <span class="catalog-search-tag-count">@count</span>
+                            </a>
+                        }
+                    </div>
+                </div>
             </div>
         </details>
     </aside>
@@ -83,24 +105,31 @@
 
     [Parameter] public int[]? BrandIds { get; set; }
     [Parameter] public int[]? TypeIds { get; set; }
+    [Parameter] public string[]? Genders { get; set; }
+
+    // The values stored in the catalog's Gender column.
+    private static readonly string[] GenderOptions = ["Men", "Women", "Unisex"];
 
     private IReadOnlyList<int> Brands => BrandIds ?? [];
     private IReadOnlyList<int> Types => TypeIds ?? [];
+    private IReadOnlyList<string> SelectedGenders => Genders ?? [];
 
     private int BrandActiveCount => Brands.Count;
     private int TypeActiveCount => Types.Count;
+    private int GenderActiveCount => SelectedGenders.Count;
 
-    bool HasActiveFilter => Brands.Count > 0 || Types.Count > 0;
-    int ActiveFilterCount => Brands.Count + Types.Count;
+    bool HasActiveFilter => Brands.Count > 0 || Types.Count > 0 || SelectedGenders.Count > 0;
+    int ActiveFilterCount => Brands.Count + Types.Count + SelectedGenders.Count;
 
     private bool IsBrandActive(int id) => Brands.Contains(id);
     private bool IsTypeActive(int id) => Types.Contains(id);
+    private bool IsGenderActive(string gender) => SelectedGenders.Contains(gender);
 
     protected override async Task OnInitializedAsync()
     {
         var brandsTask = CatalogService.GetBrands();
         var itemTypesTask = CatalogService.GetTypes();
-        var facetsTask = CatalogService.GetCatalogFacets(BrandIds, TypeIds);
+        var facetsTask = CatalogService.GetCatalogFacets(BrandIds, TypeIds, Genders);
         await Task.WhenAll(brandsTask, itemTypesTask, facetsTask);
         catalogBrands = brandsTask.Result;
         catalogItemTypes = itemTypesTask.Result;
@@ -152,6 +181,26 @@
         return 0;
     }
 
+    private int GenderCount(string? gender)
+    {
+        if (facets is null)
+        {
+            return 0;
+        }
+        if (gender is null)
+        {
+            return facets.GenderTotal;
+        }
+        foreach (var count in facets.GenderCounts ?? [])
+        {
+            if (count.Gender == gender)
+            {
+                return count.Count;
+            }
+        }
+        return 0;
+    }
+
     private string BrandUri(int? brandId) => Nav.GetUriWithQueryParameters(new Dictionary<string, object?>()
     {
         { "page", null },
@@ -164,12 +213,34 @@
         { "type", ToggleValue(Types, typeId) },
     });
 
+    private string GenderUri(string? gender) => Nav.GetUriWithQueryParameters(new Dictionary<string, object?>()
+    {
+        { "page", null },
+        { "gender", ToggleGender(SelectedGenders, gender) },
+    });
+
     private string ResetUri() => Nav.GetUriWithQueryParameters(new Dictionary<string, object?>()
     {
         { "page", null },
         { "brand", null },
         { "type", null },
+        { "gender", null },
     });
+
+    // Same toggle behaviour as ToggleValue, for the string-valued gender facet.
+    private static string[]? ToggleGender(IReadOnlyList<string> current, string? gender)
+    {
+        if (gender is null)
+        {
+            return null;
+        }
+
+        string[] next = current.Contains(gender)
+            ? current.Where(v => v != gender).ToArray()
+            : [.. current, gender];
+
+        return next.Length == 0 ? null : next;
+    }
 
     // A null id clears the facet ("All"). Otherwise toggle the id's membership in the
     // current set and return an array (emitted as repeated query params) or null when the

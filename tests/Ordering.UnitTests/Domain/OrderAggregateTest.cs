@@ -106,6 +106,71 @@ public class OrderAggregateTest
     }
 
     [TestMethod]
+    public void when_add_two_times_on_the_same_item_then_the_sales_tax_should_be_six_and_a_half_percent_of_the_total()
+    {
+        var address = new AddressBuilder().Build();
+        var order = new OrderBuilder(address)
+            .AddOne(1, "cup", 10.0m, 0, string.Empty)
+            .AddOne(1, "cup", 10.0m, 0, string.Empty)
+            .Build();
+
+        // 6.5% of $20.00 = $1.30
+        Assert.AreEqual(1.30m, order.GetSalesTax());
+    }
+
+    [TestMethod]
+    public void when_add_two_times_on_the_same_item_then_the_grand_total_should_be_the_total_plus_the_sales_tax()
+    {
+        var address = new AddressBuilder().Build();
+        var order = new OrderBuilder(address)
+            .AddOne(1, "cup", 10.0m, 0, string.Empty)
+            .AddOne(1, "cup", 10.0m, 0, string.Empty)
+            .Build();
+
+        // $20.00 + $1.30 = $21.30
+        Assert.AreEqual(21.30m, order.GetGrandTotal());
+        Assert.AreEqual(order.GetTotal() + order.GetSalesTax(), order.GetGrandTotal());
+    }
+
+    [TestMethod]
+    public void sales_tax_and_grand_total_include_every_item_in_the_order()
+    {
+        var address = new AddressBuilder().Build();
+        var order = new OrderBuilder(address)
+            .AddOne(1, "cup", 10.0m, 0, string.Empty, 3)
+            .AddOne(2, "plate", 25.50m, 0, string.Empty, 2)
+            .Build();
+
+        // Total = 3 x $10.00 + 2 x $25.50 = $81.00; tax = $5.265 -> $5.27
+        Assert.AreEqual(81.00m, order.GetTotal());
+        Assert.AreEqual(5.27m, order.GetSalesTax());
+        Assert.AreEqual(86.27m, order.GetGrandTotal());
+    }
+
+    [TestMethod]
+    public void sales_tax_is_rounded_to_the_nearest_cent()
+    {
+        var address = new AddressBuilder().Build();
+        var order = new OrderBuilder(address)
+            .AddOne(1, "watch", 199.99m, 0, string.Empty)
+            .Build();
+
+        // 6.5% of $199.99 = $12.99935 -> $13.00
+        Assert.AreEqual(13.00m, order.GetSalesTax());
+        Assert.AreEqual(212.99m, order.GetGrandTotal());
+    }
+
+    [TestMethod]
+    public void empty_order_has_no_sales_tax_and_a_zero_grand_total()
+    {
+        var order = Order.NewDraft();
+
+        Assert.AreEqual(0m, order.GetTotal());
+        Assert.AreEqual(0m, order.GetSalesTax());
+        Assert.AreEqual(0m, order.GetGrandTotal());
+    }
+
+    [TestMethod]
     public void Add_new_Order_raises_new_event()
     {
         //Arrange

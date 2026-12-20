@@ -14,9 +14,12 @@ public class CatalogService(HttpClient httpClient) : ICatalogService
         return httpClient.GetFromJsonAsync<CatalogItem>(uri);
     }
 
-    public async Task<CatalogResult> GetCatalogItems(int pageIndex, int pageSize, int[]? brands, int[]? types)
+    public Task<CatalogResult> GetCatalogItems(int pageIndex, int pageSize, int[]? brands, int[]? types)
+        => GetCatalogItems(pageIndex, pageSize, brands, types, null);
+
+    public async Task<CatalogResult> GetCatalogItems(int pageIndex, int pageSize, int[]? brands, int[]? types, string[]? genders)
     {
-        var uri = GetAllCatalogItemsUri(remoteServiceBaseUrl, pageIndex, pageSize, brands, types);
+        var uri = GetAllCatalogItemsUri(remoteServiceBaseUrl, pageIndex, pageSize, brands, types, genders);
         var result = await httpClient.GetFromJsonAsync<CatalogResult>(uri);
         return result!;
     }
@@ -49,26 +52,29 @@ public class CatalogService(HttpClient httpClient) : ICatalogService
         return result!;
     }
 
-    public async Task<CatalogFacets> GetCatalogFacets(int[]? brands, int[]? types)
+    public Task<CatalogFacets> GetCatalogFacets(int[]? brands, int[]? types)
+        => GetCatalogFacets(brands, types, null);
+
+    public async Task<CatalogFacets> GetCatalogFacets(int[]? brands, int[]? types, string[]? genders)
     {
-        var filterQs = string.Empty;
-        if (types is { Length: > 0 })
-        {
-            filterQs += string.Join("&", types.Select(t => $"type={t}")) + "&";
-        }
-        if (brands is { Length: > 0 })
-        {
-            filterQs += string.Join("&", brands.Select(b => $"brand={b}")) + "&";
-        }
+        var filterQs = BuildFilterQueryString(brands, types, genders);
 
         var uri = $"{remoteServiceBaseUrl}items/facets?{filterQs}".TrimEnd('&', '?');
         var result = await httpClient.GetFromJsonAsync<CatalogFacets>(uri);
         return result!;
     }
 
-    private static string GetAllCatalogItemsUri(string baseUri, int pageIndex, int pageSize, int[]? brands, int[]? types)
+    private static string GetAllCatalogItemsUri(string baseUri, int pageIndex, int pageSize, int[]? brands, int[]? types, string[]? genders)
     {
-        string filterQs = string.Empty;
+        var filterQs = BuildFilterQueryString(brands, types, genders);
+
+        return $"{baseUri}items?{filterQs}pageIndex={pageIndex}&pageSize={pageSize}";
+    }
+
+    // Builds "type=1&type=2&brand=3&gender=Women&" (with a trailing '&', or empty when no filters).
+    private static string BuildFilterQueryString(int[]? brands, int[]? types, string[]? genders)
+    {
+        var filterQs = string.Empty;
 
         if (types is { Length: > 0 })
         {
@@ -78,7 +84,11 @@ public class CatalogService(HttpClient httpClient) : ICatalogService
         {
             filterQs += string.Join("&", brands.Select(b => $"brand={b}")) + "&";
         }
+        if (genders is { Length: > 0 })
+        {
+            filterQs += string.Join("&", genders.Select(g => $"gender={Uri.EscapeDataString(g)}")) + "&";
+        }
 
-        return $"{baseUri}items?{filterQs}pageIndex={pageIndex}&pageSize={pageSize}";
+        return filterQs;
     }
 }

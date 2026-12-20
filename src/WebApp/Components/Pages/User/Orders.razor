@@ -33,6 +33,8 @@ else
             <div>Number</div>
             <div>Date</div>
             <div class="total-header">Total</div>
+            <div class="total-header">Sales Tax</div>
+            <div class="total-header">Grand Total</div>
             <div>Status</div>
         </li>
         @foreach (var order in orders)
@@ -46,6 +48,12 @@ else
                 </div>
                 <div class="order-total">
                    $@order.Total.ToPriceDisplay()
+                </div>
+                <div class="order-total">
+                   $@order.SalesTax.ToPriceDisplay()
+                </div>
+                <div class="order-total order-grand-total">
+                   $@order.GrandTotal.ToPriceDisplay()
                 </div>
                 <div class="order-status">
                     <span class="status @order.Status.ToLower()">

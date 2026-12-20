@@ -124,7 +124,7 @@ public static class CatalogApi
         [AsParameters] PaginationRequest paginationRequest,
         [AsParameters] CatalogServices services)
     {
-        return await GetAllItems(paginationRequest, services, null, null, null);
+        return await GetAllItems(paginationRequest, services, null, null, null, null);
     }
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -133,7 +133,8 @@ public static class CatalogApi
         [AsParameters] CatalogServices services,
         [Description("The name of the item to return")] string? name,
         [Description("The types of items to return. Repeat the parameter to filter by multiple types.")] int[]? type,
-        [Description("The brands of items to return. Repeat the parameter to filter by multiple brands.")] int[]? brand)
+        [Description("The brands of items to return. Repeat the parameter to filter by multiple brands.")] int[]? brand,
+        [Description("The genders of items to return (Men, Women, Unisex). Repeat the parameter to filter by multiple genders.")] string[]? gender)
     {
         var pageSize = paginationRequest.PageSize;
         var pageIndex = paginationRequest.PageIndex;
@@ -152,6 +153,10 @@ public static class CatalogApi
         {
             root = root.Where(c => brand.Contains(c.CatalogBrandId));
         }
+        if (gender is { Length: > 0 })
+        {
+            root = root.Where(c => c.Gender != null && gender.Contains(c.Gender));
+        }
 
         var totalItems = await root
             .LongCountAsync();
@@ -169,39 +174,45 @@ public static class CatalogApi
     public static async Task<Ok<CatalogFacets>> GetCatalogFacets(
         [AsParameters] CatalogServices services,
         [Description("The types the counts should be evaluated within. Repeat the parameter to include multiple types.")] int[]? type,
-        [Description("The brands the counts should be evaluated within. Repeat the parameter to include multiple brands.")] int[]? brand)
+        [Description("The brands the counts should be evaluated within. Repeat the parameter to include multiple brands.")] int[]? brand,
+        [Description("The genders the counts should be evaluated within. Repeat the parameter to include multiple genders.")] string[]? gender)
     {
         var items = (IQueryable<CatalogItem>)services.Context.CatalogItems;
 
-        // Brand counts are evaluated against the active type filter, and type counts against
-        // the active brand filter. This mirrors the catalog's additive-within-facet,
-        // intersect-across-facet selection semantics so each badge previews the result of
-        // adding that option to the current selection.
-        var brandScope = items;
-        if (type is { Length: > 0 })
-        {
-            brandScope = brandScope.Where(c => type.Contains(c.CatalogTypeId));
-        }
-        var brandCounts = await brandScope
+        // Each facet's counts are evaluated against the active filters of the OTHER facets.
+        // This mirrors the catalog's additive-within-facet, intersect-across-facet selection
+        // semantics so each badge previews the result of adding that option to the current
+        // selection.
+        IQueryable<CatalogItem> FilterByType(IQueryable<CatalogItem> q) =>
+            type is { Length: > 0 } ? q.Where(c => type.Contains(c.CatalogTypeId)) : q;
+        IQueryable<CatalogItem> FilterByBrand(IQueryable<CatalogItem> q) =>
+            brand is { Length: > 0 } ? q.Where(c => brand.Contains(c.CatalogBrandId)) : q;
+        IQueryable<CatalogItem> FilterByGender(IQueryable<CatalogItem> q) =>
+            gender is { Length: > 0 } ? q.Where(c => c.Gender != null && gender.Contains(c.Gender)) : q;
+
+        var brandCounts = await FilterByGender(FilterByType(items))
             .GroupBy(c => c.CatalogBrandId)
             .Select(g => new CatalogFacetCount(g.Key, g.Count()))
             .ToListAsync();
 
-        var typeScope = items;
-        if (brand is { Length: > 0 })
-        {
-            typeScope = typeScope.Where(c => brand.Contains(c.CatalogBrandId));
-        }
-        var typeCounts = await typeScope
+        var typeCounts = await FilterByGender(FilterByBrand(items))
             .GroupBy(c => c.CatalogTypeId)
             .Select(g => new CatalogFacetCount(g.Key, g.Count()))
+            .ToListAsync();
+
+        var genderCounts = await FilterByBrand(FilterByType(items))
+            .Where(c => c.Gender != null)
+            .GroupBy(c => c.Gender!)
+            .Select(g => new CatalogGenderFacetCount(g.Key, g.Count()))
             .ToListAsync();
 
         return TypedResults.Ok(new CatalogFacets(
             brandCounts,
             typeCounts,
             brandCounts.Sum(b => b.Count),
-            typeCounts.Sum(t => t.Count)));
+            typeCounts.Sum(t => t.Count),
+            genderCounts,
+            genderCounts.Sum(g => g.Count)));
     }
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -242,7 +253,7 @@ public static class CatalogApi
         [AsParameters] CatalogServices services,
         [Description("The name of the item to return")] string name)
     {
-        return await GetAllItems(paginationRequest, services, name, null, null);
+        return await GetAllItems(paginationRequest, services, name, null, null, null);
     }
 
     [ProducesResponseType<byte[]>(StatusCodes.Status200OK, "application/octet-stream",
@@ -344,7 +355,7 @@ public static class CatalogApi
         [Description("The type of items to return")] int typeId,
         [Description("The brand of items to return")] int? brandId)
     {
-        return await GetAllItems(paginationRequest, services, null, [typeId], brandId is null ? null : [brandId.Value]);
+        return await GetAllItems(paginationRequest, services, null, [typeId], brandId is null ? null : [brandId.Value], null);
     }
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
@@ -353,7 +364,7 @@ public static class CatalogApi
         [AsParameters] CatalogServices services,
         [Description("The brand of items to return")] int? brandId)
     {
-        return await GetAllItems(paginationRequest, services, null, null, brandId is null ? null : [brandId.Value]);
+        return await GetAllItems(paginationRequest, services, null, null, brandId is null ? null : [brandId.Value], null);
     }
 
     public static async Task<Results<Created, BadRequest<ProblemDetails>, NotFound<ProblemDetails>>> UpdateItemV1(
@@ -424,6 +435,7 @@ public static class CatalogApi
             Description = product.Description,
             PictureFileName = product.PictureFileName,
             Price = product.Price,
+            Gender = product.Gender,
             AvailableStock = product.AvailableStock,
             RestockThreshold = product.RestockThreshold,
             MaxStockThreshold = product.MaxStockThreshold

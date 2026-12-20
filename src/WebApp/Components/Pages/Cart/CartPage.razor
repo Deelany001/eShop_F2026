@@ -90,9 +90,17 @@
                     Your shopping bag
                     <span class="filter-badge">@TotalQuantity</span>
                 </div>
-                <div class="cart-summary-total">
+                <div class="cart-summary-subtotal">
                     <div>Total</div>
                     <div>$@TotalPrice?.ToPriceDisplay()</div>
+                </div>
+                <div class="cart-summary-subtotal">
+                    <div>Sales Tax (6.5%)</div>
+                    <div>$@SalesTax?.ToPriceDisplay()</div>
+                </div>
+                <div class="cart-summary-total">
+                    <div>Grand Total</div>
+                    <div>$@GrandTotal?.ToPriceDisplay()</div>
                 </div>
                 <a href="checkout" class="button button-primary">Check out</a>
                 <a href="" class="cart-summary-link">
@@ -122,6 +130,11 @@
 
     private decimal? TotalPrice => basketItems?.Sum(i => i.Quantity * i.UnitPrice);
     private decimal? TotalQuantity => basketItems?.Sum(i => i.Quantity);
+
+    // Sales tax is a flat 6.5% of the basket total, rounded to the nearest cent.
+    private const decimal SalesTaxRate = 0.065m;
+    private decimal? SalesTax => TotalPrice is null ? null : Math.Round(TotalPrice.Value * SalesTaxRate, 2, MidpointRounding.AwayFromZero);
+    private decimal? GrandTotal => TotalPrice + SalesTax;
 
     // While an update post is in process, we want to show the pending quantity, not the one
     // that is committed to the cart (otherwise the UI briefly shows the old data)

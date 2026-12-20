@@ -50,6 +50,7 @@ public partial class CatalogContextSeed(
                 Id = source.Id,
                 Description = source.Description,
                 Price = source.Price,
+                Gender = source.Gender,
                 CatalogBrandId = brandIdsByName[source.Brand!],
                 CatalogTypeId = typeIdsByName[source.Type!],
                 AvailableStock = 100,
@@ -72,6 +73,26 @@ public partial class CatalogContextSeed(
             logger.LogInformation("Seeded catalog with {NumItems} items", context.CatalogItems.Count());
             await context.SaveChangesAsync();
         }
+        else if (await context.CatalogItems.AnyAsync(item => item.Gender == null))
+        {
+            // The catalog was seeded before the Gender column existed (the Postgres container is
+            // persistent). Back-fill Gender for those existing items from catalog.json.
+            var sourcePath = Path.Combine(contentRootPath, "Setup", "catalog.json");
+            var sourceJson = File.ReadAllText(sourcePath);
+            var sourceItems = JsonSerializer.Deserialize<CatalogSourceEntry[]>(sourceJson) ?? Array.Empty<CatalogSourceEntry>();
+            var genderById = sourceItems
+                .Where(source => source.Gender != null)
+                .ToDictionary(source => source.Id, source => source.Gender!);
+
+            var itemsMissingGender = await context.CatalogItems.Where(item => item.Gender == null).ToListAsync();
+            foreach (var item in itemsMissingGender)
+            {
+                item.Gender = genderById.TryGetValue(item.Id, out var gender) ? gender : "Unisex";
+            }
+
+            await context.SaveChangesAsync();
+            logger.LogInformation("Back-filled gender for {NumItems} catalog items", itemsMissingGender.Count);
+        }
     }
 
     private class CatalogSourceEntry
@@ -79,6 +100,7 @@ public partial class CatalogContextSeed(
         public int Id { get; set; }
         public string? Type { get; set; }
         public string? Brand { get; set; }
+        public string? Gender { get; set; }
         public string? Name { get; set; }
         public string? Description { get; set; }
         public decimal Price { get; set; }

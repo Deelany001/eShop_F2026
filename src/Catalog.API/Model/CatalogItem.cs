@@ -25,6 +25,11 @@ public class CatalogItem
 
     public CatalogBrand? CatalogBrand { get; set; }
 
+    /// <summary>
+    /// Who the item is intended for: "Men", "Women" or "Unisex".
+    /// </summary>
+    public string? Gender { get; set; }
+
     // Quantity in stock
     public int AvailableStock { get; set; }
 

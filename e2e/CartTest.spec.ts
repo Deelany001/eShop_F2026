@@ -19,7 +19,10 @@ test('add, update, and remove an item from the cart', async ({ page }) => {
     page.getByRole('button', { name: /^Increase quantity/ }).first().click(),
   ]);
   await expect(quantity).toHaveValue('2', { timeout: 15_000 });
-  await expect(page.locator('.cart-summary-total')).toContainText('$399.98', { timeout: 15_000 });
+  // Total, 6.5% sales tax, and grand total (total + tax) in the summary panel.
+  await expect(page.locator('.cart-summary-subtotal').first()).toContainText('$399.98', { timeout: 15_000 });
+  await expect(page.locator('.cart-summary-subtotal').nth(1)).toContainText('$26.00');
+  await expect(page.locator('.cart-summary-total')).toContainText('$425.98');
 
   await removeFirstCartItem(page);
   await expect(page.getByText('Your shopping bag is empty')).toBeVisible({ timeout: 15_000 });
